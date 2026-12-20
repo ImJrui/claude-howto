@@ -1,0 +1,9 @@
+{
+  "name": "documentation",
+  "version": "1.0.0",
+  "description": "Comprehensive documentation generation and maintenance — 全面的文档生成与维护工具",
+  "author": {
+    "name": "Community"
+  },
+  "license": "MIT"
+}

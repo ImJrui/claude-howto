@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""
+Context Usage Tracker - Tracks token consumption per request. — 上下文用量跟踪器，跟踪每次请求的 token 消耗。
+
+Uses UserPromptSubmit as "pre-message" hook and Stop as "post-response" hook — 发送消息前触发 UserPromptSubmit，回复后触发 Stop。
+to calculate the delta in token usage for each request. — 据此计算每次请求的 token 用量差。
+
+This version uses character-based estimation (no dependencies). — 此版本根据字符数估算，无外部依赖。
+For better accuracy, see context-tracker-tiktoken.py. — 更准确的版本见 context-tracker-tiktoken.py。
+
+Usage: — 用法
+    Configure both hooks to use the same script: — 将两个钩子配置为使用同一脚本。
+    - UserPromptSubmit: saves current token count — 保存当前 token 数
+    - Stop: calculates delta and reports usage — 计算用量差并报告结果
+"""
+import json
+import os
+import sys
+import tempfile
+
+# Configuration — 配置
+CONTEXT_LIMIT = 1000000  # 1M on Opus 5, Sonnet 5, Opus 4.8, Sonnet 4.6; 200000 on Haiku 4.5 (adjust for your model) — 按模型调整窗口，上述 Opus 和 Sonnet 型号使用 1M，Haiku 4.5 使用 200K
+
+
+def get_state_file(session_id: str) -> str:
+    """Get temp file path for storing pre-message token count, isolated by session. — 获取临时文件路径，按会话分别保存发送消息前的 token 数。"""
+    return os.path.join(tempfile.gettempdir(), f"claude-context-{session_id}.json")
+
+
+def count_tokens_estimate(text: str) -> int:
+    """
+    Estimate token count using character-based approximation. — 按字符数估算 token 数量。
+
+    Uses ~4 characters per token ratio, which provides ~80-90% accuracy — 按每个 token 约 4 个字符估算，英文准确率约为 80%–90%。
+    for English text. Less accurate for code and non-English text. — 对代码和非英文文本的估算准确率较低。
+    """
+    return len(text) // 4
+
+
+def read_transcript(transcript_path: str) -> str:
+    """Read and concatenate all content from transcript file. — 读取并拼接会话记录文件中的全部内容。"""
+    if not transcript_path or not os.path.exists(transcript_path):
+        return ""
+
+    content = []
+    with open(transcript_path, "r") as f:
+        for line in f:
+            try:
+                entry = json.loads(line.strip())
+                # Extract text content from various message formats — 从不同格式的消息中提取文本
+                if "message" in entry:
+                    msg = entry["message"]
+                    if isinstance(msg.get("content"), str):
+                        content.append(msg["content"])
+                    elif isinstance(msg.get("content"), list):
+                        for block in msg["content"]:
+                            if isinstance(block, dict) and block.get("type") == "text":
+                                content.append(block.get("text", ""))
+            except json.JSONDecodeError:
+                continue
+
+    return "\n".join(content)
+
+
+def handle_user_prompt_submit(data: dict) -> None:
+    """Pre-message hook: Save current token count before request. — 发送消息前的钩子，在请求前保存当前 token 数。"""
+    session_id = data.get("session_id", "unknown")
+    transcript_path = data.get("transcript_path", "")
+
+    transcript_content = read_transcript(transcript_path)
+    current_tokens = count_tokens_estimate(transcript_content)
+
+    # Save to temp file for later comparison — 保存到临时文件以便后续对比
+    state_file = get_state_file(session_id)
+    with open(state_file, "w") as f:
+        json.dump({"pre_tokens": current_tokens}, f)
+
+
+def handle_stop(data: dict) -> None:
+    """Post-response hook: Calculate and report token delta. — 回复后的钩子，计算并报告 token 用量差。"""
+    session_id = data.get("session_id", "unknown")
+    transcript_path = data.get("transcript_path", "")
+
+    transcript_content = read_transcript(transcript_path)
+    current_tokens = count_tokens_estimate(transcript_content)
+
+    # Load pre-message count — 加载发送消息前的计数
+    state_file = get_state_file(session_id)
+    pre_tokens = 0
+    if os.path.exists(state_file):
+        try:
+            with open(state_file, "r") as f:
+                state = json.load(f)
+                pre_tokens = state.get("pre_tokens", 0)
+        except (json.JSONDecodeError, IOError):
+            pass
+
+    # Calculate delta — 计算差值
+    delta_tokens = current_tokens - pre_tokens
+    remaining = CONTEXT_LIMIT - current_tokens
+    percentage = (current_tokens / CONTEXT_LIMIT) * 100
+
+    # Report usage (stderr so it doesn't interfere with hook output) — 将用量写入标准错误流，避免干扰钩子输出
+    print(
+        f"Context (estimated): ~{current_tokens:,} tokens "
+        f"({percentage:.1f}% used, ~{remaining:,} remaining)",
+        file=sys.stderr,
+    )
+    if delta_tokens > 0:
+        print(f"This request: ~{delta_tokens:,} tokens", file=sys.stderr)
+
+
+def main():
+    data = json.load(sys.stdin)
+    event = data.get("hook_event_name", "")
+
+    if event == "UserPromptSubmit":
+        handle_user_prompt_submit(data)
+    elif event == "Stop":
+        handle_stop(data)
+
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

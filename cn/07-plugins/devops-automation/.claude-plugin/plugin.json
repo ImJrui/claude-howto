@@ -1,0 +1,9 @@
+{
+  "name": "devops-automation",
+  "version": "1.0.0",
+  "description": "Complete DevOps automation for deployment, monitoring, and incident response — 涵盖部署、监控和事件响应的完整 DevOps 自动化方案",
+  "author": {
+    "name": "Community"
+  },
+  "license": "MIT"
+}

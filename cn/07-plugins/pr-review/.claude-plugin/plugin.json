@@ -1,0 +1,9 @@
+{
+  "name": "pr-review",
+  "version": "1.0.0",
+  "description": "Complete PR review workflow with security, testing, and docs — 涵盖安全、测试和文档检查的完整 PR 审查工作流",
+  "author": {
+    "name": "Anthropic"
+  },
+  "license": "MIT"
+}

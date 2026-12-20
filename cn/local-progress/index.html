@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Claude Code 学习进度</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3350;
+      --accent: #6c8cff;
+      --accent2: #4ade80;
+      --text: #e2e8f0;
+      --muted: #8892b0;
+      --done: #4ade80;
+      --radius: 10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem 4rem;
+    }
+
+    header {
+      max-width: 860px;
+      margin: 0 auto 2.5rem;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.5px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 0.4rem;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    button, .import-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    button:hover, .import-label:hover {
+      background: var(--border);
+      border-color: var(--accent);
+    }
+
+    #reset-btn { color: #f87171; border-color: #3a1e1e; }
+    #reset-btn:hover { background: #3a1e1e; border-color: #f87171; }
+
+    input[type="file"] { display: none; }
+
+    .progress-bar-wrap {
+      max-width: 860px;
+      margin: 0 auto 1.75rem;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-meta span.pct { color: var(--accent2); font-weight: 700; font-size: 1rem; }
+
+    .bar-track {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .module {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .module.complete { border-color: #1a3a2a; }
+
+    .module-header {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      padding: 1rem 1.25rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .module-header:hover { background: var(--surface2); }
+
+    .module-num {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 7px;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .module.complete .module-num {
+      background: #0f2d1f;
+      border-color: #1a3a2a;
+      color: var(--done);
+    }
+
+    .module-title {
+      font-weight: 600;
+      font-size: 0.97rem;
+      flex: 1;
+    }
+
+    .module-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .module-chevron {
+      color: var(--muted);
+      font-size: 0.8rem;
+      transition: transform 0.2s;
+    }
+
+    .module.open .module-chevron { transform: rotate(90deg); }
+
+    .module-body {
+      display: none;
+      padding: 0 1.25rem 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .module.open .module-body { display: block; }
+
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .item:hover { background: var(--surface2); border-color: var(--border); }
+    .item.checked { background: #0f2d1f; border-color: #1a3a2a; }
+
+    .item input[type="checkbox"] {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      flex-shrink: 0;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .item input[type="checkbox"]:checked {
+      background: var(--done);
+      border-color: var(--done);
+    }
+
+    .item input[type="checkbox"]:checked::after {
+      content: "✓";
+      position: absolute;
+      color: #0f1117;
+      font-size: 10px;
+      font-weight: 900;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .item-label {
+      font-size: 0.83rem;
+      line-height: 1.3;
+      color: var(--text);
+    }
+
+    .item.checked .item-label { color: var(--done); }
+
+    .notes-wrap {
+      margin-top: 1rem;
+    }
+
+    .notes-wrap label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.4rem;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.83rem;
+      font-family: inherit;
+      padding: 0.6rem 0.75rem;
+      resize: vertical;
+      min-height: 70px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+
+    .mod-progress-bar {
+      margin-top: 0.75rem;
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .mod-progress-fill {
+      height: 100%;
+      background: var(--done);
+      border-radius: 99px;
+      transition: width 0.3s ease;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: var(--surface2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .last-saved {
+      font-size: 0.75rem;
+      color: var(--muted);
+      align-self: center;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Claude Code 学习进度</h1>
+  <p>共 10 个模块 · 进度保存在浏览器的 localStorage 中 · 可导出备份</p>
+  <div class="toolbar">
+    <button id="export-btn">导出 JSON</button>
+    <label class="import-label" for="import-file">导入 JSON</label>
+    <input type="file" id="import-file" accept=".json">
+    <button id="reset-btn">重置全部进度</button>
+    <span class="last-saved" id="last-saved"></span>
+  </div>
+</header>
+
+<div class="progress-bar-wrap">
+  <div class="progress-meta">
+    <span>总体进度</span>
+    <span class="pct" id="overall-pct">0%</span>
+  </div>
+  <div class="bar-track"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
+</div>
+
+<main id="modules-container"></main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'claude-howto-progress';
+
+const MODULES = [
+  {
+    id: '01-slash-commands',
+    num: '01',
+    title: '斜杠命令',
+    subtitle: '约 30 分钟 · 提高效率的快捷操作',
+    items: [
+      '阅读模块的 README',
+      '/optimize — 分析代码性能',
+      '/pr — 准备拉取请求',
+      '/commit — 辅助编写提交信息',
+      '/generate-api-docs — 生成 API 文档',
+      '/setup-ci-cd — 配置 CI/CD 流水线',
+      '/push-all — 推送所有改动',
+      '/unit-test-expand — 提升单元测试覆盖率',
+      '/doc-refactor — 重构文档',
+      '创建自己的斜杠命令',
+    ],
+  },
+  {
+    id: '02-memory',
+    num: '02',
+    title: '记忆与 CLAUDE.md',
+    subtitle: '约 45 分钟 · 跨会话保留上下文',
+    items: [
+      '阅读模块的 README',
+      '了解项目级 CLAUDE.md',
+      '了解目录级 CLAUDE.md',
+      '了解个人 CLAUDE.md',
+      '为自己的项目创建项目级 CLAUDE.md',
+      '为特定目录创建 CLAUDE.md',
+      '测试记忆能否跨会话保留',
+    ],
+  },
+  {
+    id: '03-skills',
+    num: '03',
+    title: '技能',
+    subtitle: '约 1 小时 · 可自动调用和复用的功能',
+    items: [
+      '阅读模块的 README',
+      'code-review 技能',
+      'brand-voice 技能',
+      'doc-generator 技能',
+      'refactor 技能',
+      'claude-md 技能',
+      'blog-draft 技能',
+      '为自己的工作流创建自定义技能',
+    ],
+  },
+  {
+    id: '04-subagents',
+    num: '04',
+    title: '子代理',
+    subtitle: '约 1.5 小时 · 专业 AI 助手',
+    items: [
+      '阅读模块的 README',
+      'code-reviewer 代理',
+      'test-engineer 代理',
+      'documentation-writer 代理',
+      'secure-reviewer 代理',
+      'implementation-agent',
+      'debugger 代理',
+      'data-scientist 代理',
+      'clean-code-reviewer 代理',
+      '首次运行子代理任务',
+    ],
+  },
+  {
+    id: '05-mcp',
+    num: '05',
+    title: 'MCP 集成',
+    subtitle: '约 1 小时 · Model Context Protocol（模型上下文协议）',
+    items: [
+      '阅读模块的 README',
+      'github-mcp 配置',
+      'database-mcp 配置',
+      'filesystem-mcp 配置',
+      'multi-mcp 组合配置',
+      '安装并测试一台 MCP 服务器',
+    ],
+  },
+  {
+    id: '06-hooks',
+    num: '06',
+    title: '钩子',
+    subtitle: '约 1 小时 · 事件驱动的自动化',
+    items: [
+      '阅读模块的 README',
+      'format-code.sh — 写入时自动格式化',
+      'pre-commit.sh — 提交前运行测试',
+      'security-scan.sh — 漏洞扫描',
+      'log-bash.sh — 记录命令',
+      'validate-prompt.sh — 输入验证',
+      'notify-team.sh — 团队通知',
+      'context-tracker.py — 监控上下文',
+      '在 settings.json 中安装钩子',
+      '在会话中观察钩子的触发过程',
+    ],
+  },
+  {
+    id: '07-plugins',
+    num: '07',
+    title: '插件',
+    subtitle: '约 2 小时 · 打包多项功能',
+    items: [
+      '阅读模块的 README',
+      'pr-review 插件 — 完整 PR 工作流',
+      'devops-automation 插件 — Kubernetes 部署',
+      'documentation 插件 — 生成 API 文档',
+      '了解 plugin.json 的结构',
+      '创建一个最简单的插件',
+    ],
+  },
+  {
+    id: '08-checkpoints',
+    num: '08',
+    title: '检查点',
+    subtitle: '约 45 分钟 · 会话快照与恢复',
+    items: [
+      '阅读模块的 README',
+      '阅读 checkpoint-examples.md',
+      '执行任务时创建检查点',
+      '从检查点恢复',
+      '在高风险操作中使用检查点',
+    ],
+  },
+  {
+    id: '09-advanced-features',
+    num: '09',
+    title: '高级功能',
+    subtitle: '约 2–3 小时 · 进阶操作',
+    items: [
+      '阅读模块的 README',
+      '学习 config-examples.json 中的 10 多种配置',
+      'planning-mode-examples — 规划 REST API',
+      'planning-mode-examples — 规划迁移',
+      'planning-mode-examples — 规划重构',
+      '在实际任务中使用规划模式',
+      '尝试扩展思考模式',
+    ],
+  },
+  {
+    id: '10-cli',
+    num: '10',
+    title: '精通 CLI',
+    subtitle: '约 30 分钟，另有进阶内容 · 命令行界面',
+    items: [
+      '阅读模块的 README',
+      '学习常用 CLI 选项（--print、--output-format）',
+      '非交互式运行与脚本调用',
+      '通过管道传递输入和输出',
+      '在 shell 脚本中串联 Claude Code 命令',
+      '集成到 CI/CD 流水线',
+    ],
+  },
+];
+
+// ── State ────────────────────────────────────────────────────────────────── — 状态
+
+function loadState() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+  } catch { return {}; }
+}
+
+function saveState(state) {
+  state._savedAt = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  updateLastSaved(state._savedAt);
+}
+
+function updateLastSaved(iso) {
+  if (!iso) return;
+  const el = document.getElementById('last-saved');
+  const d = new Date(iso);
+  el.textContent = `上次保存时间为 ${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+}
+
+// ── Render ───────────────────────────────────────────────────────────────── — 渲染
+
+function render() {
+  const state = loadState();
+  const container = document.getElementById('modules-container');
+  container.innerHTML = '';
+
+  MODULES.forEach(mod => {
+    const modState = state[mod.id] || { checked: {}, notes: '' };
+    const total = mod.items.length;
+    const done = mod.items.filter((_, i) => modState.checked[i]).length;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    const isComplete = pct === 100;
+    const isOpen = state[`_open_${mod.id}`];
+
+    const div = document.createElement('div');
+    div.className = `module${isComplete ? ' complete' : ''}${isOpen ? ' open' : ''}`;
+    div.dataset.id = mod.id;
+
+    div.innerHTML = `
+      <div class="module-header">
+        <span class="module-num">${mod.num}</span>
+        <div style="flex:1">
+          <div class="module-title">${mod.title}</div>
+          <div class="module-sub">${mod.subtitle} · 已完成 ${done}/${total}</div>
+        </div>
+        <span class="module-chevron">▶</span>
+      </div>
+      <div class="module-body">
+        <div class="mod-progress-bar">
+          <div class="mod-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="items-grid">
+          ${mod.items.map((item, i) => `
+            <label class="item${modState.checked[i] ? ' checked' : ''}" data-idx="${i}">
+              <input type="checkbox" ${modState.checked[i] ? 'checked' : ''} data-mod="${mod.id}" data-idx="${i}">
+              <span class="item-label">${item}</span>
+            </label>
+          `).join('')}
+        </div>
+        <div class="notes-wrap">
+          <label>备注</label>
+          <textarea data-mod="${mod.id}" placeholder="在这里记录本模块的学习笔记…"></textarea>
+        </div>
+      </div>
+    `;
+
+    // Set textarea value via .value (not innerHTML) to prevent XSS from imported JSON — 通过 .value 设置文本框的值，避免用 innerHTML 引入来自导入 JSON 的跨站脚本风险
+    div.querySelector('textarea[data-mod]').value = modState.notes || '';
+
+    container.appendChild(div);
+  });
+
+  updateOverall(state);
+  updateLastSaved(state._savedAt);
+  bindEvents();
+}
+
+function updateOverall(state) {
+  let total = 0, done = 0;
+  MODULES.forEach(mod => {
+    const modState = state[mod.id] || { checked: {} };
+    total += mod.items.length;
+    done += mod.items.filter((_, i) => modState.checked[i]).length;
+  });
+  const pct = total ? Math.round(done / total * 100) : 0;
+  document.getElementById('overall-pct').textContent = `${pct}%`;
+  document.getElementById('overall-bar').style.width = `${pct}%`;
+}
+
+// ── Events ───────────────────────────────────────────────────────────────── — 事件
+
+function bindEvents() {
+  document.querySelectorAll('.module-header').forEach(header => {
+    header.addEventListener('click', () => {
+      const mod = header.closest('.module');
+      const id = mod.dataset.id;
+      const state = loadState();
+      state[`_open_${id}`] = !mod.classList.contains('open');
+      saveState(state);
+      mod.classList.toggle('open');
+      mod.querySelector('.module-chevron').style.transform =
+        mod.classList.contains('open') ? 'rotate(90deg)' : '';
+    });
+  });
+
+  document.querySelectorAll('input[type="checkbox"][data-mod]').forEach(cb => {
+    cb.addEventListener('change', e => {
+      e.stopPropagation();
+      const { mod, idx } = cb.dataset;
+      const state = loadState();
+      if (!state[mod]) state[mod] = { checked: {}, notes: '' };
+      state[mod].checked[idx] = cb.checked;
+      saveState(state);
+      const label = cb.closest('.item');
+      label.classList.toggle('checked', cb.checked);
+
+      // update sub-counts without full re-render — 只更新各项计数，无需重新渲染整个页面
+      const modEl = cb.closest('.module');
+      const modDef = MODULES.find(m => m.id === mod);
+      const modState = state[mod];
+      const done = modDef.items.filter((_, i) => modState.checked[i]).length;
+      const total = modDef.items.length;
+      const pct = Math.round(done / total * 100);
+      modEl.querySelector('.module-sub').textContent =
+        `${modDef.subtitle} · 已完成 ${done}/${total}`;
+      modEl.querySelector('.mod-progress-fill').style.width = `${pct}%`;
+      const isComplete = pct === 100;
+      modEl.classList.toggle('complete', isComplete);
+      const numEl = modEl.querySelector('.module-num');
+      numEl.style.color = isComplete ? 'var(--done)' : '';
+
+      updateOverall(state);
+    });
+  });
+
+  document.querySelectorAll('textarea[data-mod]').forEach(ta => {
+    ta.addEventListener('input', () => {
+      const mod = ta.dataset.mod;
+      const state = loadState();
+      if (!state[mod]) state[mod] = { checked: {}, notes: '' };
+      state[mod].notes = ta.value;
+      saveState(state);
+    });
+  });
+}
+
+// ── Toolbar ──────────────────────────────────────────────────────────────── — 工具栏
+
+document.getElementById('export-btn').addEventListener('click', () => {
+  const state = loadState();
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `claude-howto-progress-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast('已导出进度，请将文件保存为 ~/.claude-howto-progress.json');
+});
+
+document.getElementById('import-file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      render();
+      showToast('已成功导入进度');
+    } catch {
+      showToast('错误，JSON 文件无效');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  if (!confirm('确定要重置全部进度吗？此操作无法撤销。')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  render();
+  showToast('已重置进度');
+});
+
+// ── Toast ────────────────────────────────────────────────────────────────── — 短暂提示
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────── — 初始化
+
+render();
+</script>
+</body>
+</html>
